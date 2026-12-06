@@ -1,0 +1,37 @@
+import { Server } from 'socket.io';
+import { verifyToken } from '../utils/jwt.js';
+import { addConnection, removeConnection, getOnlineIds } from './onlineUsers.js';
+import { registerChatHandlers } from './chat.handlers.js';
+
+export function initSocket(httpServer) {
+  const io = new Server(httpServer, {
+    cors: { origin: process.env.CLIENT_URL },
+  });
+
+  // Middleware: se ejecuta antes de aceptar la conexión. Sin token válido no entras.
+  io.use((socket, next) => {
+    try {
+      socket.data.user = verifyToken(socket.handshake.auth?.token);
+      next();
+    } catch {
+      next(new Error('No autenticado'));
+    }
+  });
+
+  io.on('connection', (socket) => {
+    const userId = socket.data.user.id;
+
+    // Cada usuario tiene su propia sala con su id → chat privado = emitir a esa sala
+    socket.join(userId);
+
+    if (addConnection(userId)) io.emit('users:online', getOnlineIds());
+
+    registerChatHandlers(io, socket);
+
+    socket.on('disconnect', () => {
+      if (removeConnection(userId)) io.emit('users:online', getOnlineIds());
+    });
+  });
+
+  return io;
+}
