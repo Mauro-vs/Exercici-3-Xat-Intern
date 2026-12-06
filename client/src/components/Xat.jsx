@@ -14,6 +14,9 @@ import {
 import Users from './Users.jsx';
 import MessageList from './MessageList.jsx';
 import MessageInput from './MessageInput.jsx';
+import Avatar from './Avatar.jsx';
+import Logo from './Logo.jsx';
+import { IconChart, IconHash, IconLogout } from './icons.jsx';
 
 export default function Xat() {
   const { user, token, logout } = useAuth();
@@ -134,23 +137,40 @@ export default function Xat() {
     }
   }
 
+  const emptyState = isGeneral ? (
+    <div className="empty-state">
+      <span className="empty-state-icon">
+        <IconHash size={28} />
+      </span>
+      <h2>Aquí empieza #general</h2>
+      <p>Todo lo que escribas en este canal lo verá todo el equipo.</p>
+    </div>
+  ) : (
+    activeUser && (
+      <div className="empty-state">
+        <Avatar name={activeUser.username} size="lg" />
+        <h2>Esta es tu conversación con {activeUser.username}</h2>
+        <p>Solo vosotros dos podéis ver estos mensajes.</p>
+      </div>
+    )
+  );
+
   return (
-    <div className="chat-layout">
-      <header className="chat-header">
-        <span>
-          <span className={`status${connected ? ' online' : ''}`} />
-          Hola, <strong>{user.username}</strong>
-        </span>
-        <nav className="header-actions">
-          {user.role === 'admin' && <Link to="/admin">Panel admin</Link>}
-          <button onClick={logout}>Salir</button>
-        </nav>
-      </header>
+    <div className="app-shell">
+      <a href="#chat" className="skip-link">
+        Saltar al chat
+      </a>
 
-      {loadError && <p className="form-error chat-error">{loadError}</p>}
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <Logo withName />
+          <span
+            className={`connection${connected ? ' on' : ''}`}
+            title={connected ? 'Conectado en tiempo real' : 'Reconectando…'}
+          />
+        </div>
 
-      <div className="chat-body">
-        <aside className="chat-sidebar">
+        <nav className="sidebar-nav" aria-label="Chats">
           <Users
             users={users}
             onlineIds={onlineIds}
@@ -158,39 +178,80 @@ export default function Xat() {
             generalUnread={generalUnread}
             onSelect={handleSelectChat}
           />
-        </aside>
+        </nav>
 
-        <main className="chat-main">
-          {isGeneral || activeUser ? (
-            <>
-              <div className="chat-main-header">
-                {isGeneral ? (
-                  <>
-                    <span className="channel-icon">#</span>
-                    General
-                    <span className="chat-main-subtitle">{onlineIds.length} conectados</span>
-                  </>
-                ) : (
-                  <>
-                    <span className={`status${onlineIds.includes(activeChatId) ? ' online' : ''}`} />
-                    {activeUser.username}
-                  </>
-                )}
-              </div>
-              <MessageList
-                messages={messages}
-                myId={myId}
-                loading={loadingMessages}
-                getAuthorName={getAuthorName}
-              />
-              {/* key: al cambiar de chat el input se monta de nuevo y se vacía */}
-              <MessageInput key={activeChatId} onSend={handleSend} disabled={!connected} />
-            </>
-          ) : (
-            <div className="chat-placeholder">Elige un chat para empezar</div>
+        <div className="sidebar-footer">
+          <Avatar name={user.username} online={connected} />
+          <div className="me">
+            <strong>{user.username}</strong>
+            <span>{user.role === 'admin' ? 'Administrador' : 'Miembro'}</span>
+          </div>
+          {user.role === 'admin' && (
+            <Link to="/admin" className="icon-button" aria-label="Panel de administración" title="Panel de administración">
+              <IconChart />
+            </Link>
           )}
-        </main>
-      </div>
+          <button type="button" className="icon-button" onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión">
+            <IconLogout />
+          </button>
+        </div>
+      </aside>
+
+      <main id="chat" className="chat">
+        {loadError && (
+          <p className="banner-error" role="alert">
+            {loadError}
+          </p>
+        )}
+
+        {isGeneral || activeUser ? (
+          <>
+            <header className="chat-header">
+              {isGeneral ? (
+                <>
+                  <span className="chat-header-icon">
+                    <IconHash />
+                  </span>
+                  <div>
+                    <h1>general</h1>
+                    <p>
+                      {onlineIds.length} {onlineIds.length === 1 ? 'persona en línea' : 'personas en línea'}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Avatar name={activeUser.username} online={onlineIds.includes(activeChatId)} />
+                  <div>
+                    <h1>{activeUser.username}</h1>
+                    <p>{onlineIds.includes(activeChatId) ? 'En línea' : 'Desconectado'}</p>
+                  </div>
+                </>
+              )}
+            </header>
+
+            <MessageList
+              messages={messages}
+              myId={myId}
+              loading={loadingMessages}
+              getAuthorName={getAuthorName}
+              emptyState={emptyState}
+            />
+
+            {/* key: al cambiar de chat el input se monta de nuevo y se vacía */}
+            <MessageInput
+              key={activeChatId}
+              onSend={handleSend}
+              disabled={!connected}
+              placeholder={isGeneral ? 'Escribe en #general' : `Mensaje para ${activeUser.username}`}
+            />
+          </>
+        ) : (
+          <div className="message-list empty">
+            <p className="muted">Elige un chat para empezar</p>
+          </div>
+        )}
+      </main>
     </div>
   );
 }

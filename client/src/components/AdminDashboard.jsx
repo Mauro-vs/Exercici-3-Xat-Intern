@@ -4,6 +4,9 @@ import { useAuth } from '../hooks/useAuth.js';
 import { getAdminStats, getAdminUsers, updateUserRole } from '../api/admin.js';
 import { formatDate } from '../utils/format.js';
 import StatCard from './StatCard.jsx';
+import Avatar from './Avatar.jsx';
+import Logo from './Logo.jsx';
+import { IconArrowLeft, IconLogout, IconRefresh } from './icons.jsx';
 
 export default function AdminDashboard() {
   const { user, token, logout } = useAuth();
@@ -42,91 +45,120 @@ export default function AdminDashboard() {
     }
   }
 
+  const maxSent = stats?.topSenders[0]?.count ?? 1;
+
   return (
-    <div className="admin-layout">
-      <header className="chat-header">
-        <span>
-          Panel de administración · <strong>{user.username}</strong>
-        </span>
-        <nav className="header-actions">
-          <Link to="/">Volver al chat</Link>
-          <button onClick={logout}>Salir</button>
-        </nav>
+    <div className="admin">
+      <header className="admin-topbar">
+        <Link to="/" className="back-link">
+          <IconArrowLeft size={18} />
+          Volver al chat
+        </Link>
+        <Logo withName />
+        <button type="button" className="icon-button" onClick={logout} aria-label="Cerrar sesión" title="Cerrar sesión">
+          <IconLogout />
+        </button>
       </header>
 
       <main className="admin-main">
-        {error && <p className="form-error">{error}</p>}
+        <div className="admin-heading">
+          <div>
+            <p className="eyebrow">Panel de administración</p>
+            <h1>Así va el equipo, {user.username}</h1>
+          </div>
+          <button type="button" className="button button-ghost" onClick={() => setReloadKey((k) => k + 1)}>
+            <IconRefresh size={18} />
+            Actualizar
+          </button>
+        </div>
+
+        {error && (
+          <p className="banner-error" role="alert">
+            {error}
+          </p>
+        )}
 
         {!stats ? (
-          !error && <p className="loading">Cargando…</p>
+          !error && (
+            <div className="stats-grid" aria-busy="true">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="stat-card skeleton-card" />
+              ))}
+            </div>
+          )
         ) : (
           <>
-            <section className="stats-grid">
+            <section className="stats-grid" aria-label="Estadísticas">
+              <StatCard label="Conectados ahora" value={stats.onlineUsers} hint={`de ${stats.totalUsers} usuarios`} highlight />
               <StatCard label="Usuarios" value={stats.totalUsers} />
-              <StatCard label="Conectados ahora" value={stats.onlineUsers} />
-              <StatCard label="Mensajes totales" value={stats.totalMessages} />
               <StatCard label="Mensajes hoy" value={stats.messagesToday} />
+              <StatCard label="Mensajes totales" value={stats.totalMessages} />
             </section>
 
-            <section className="admin-panels">
-              <div className="admin-card">
-                <div className="admin-card-header">
-                  <h2>Usuarios</h2>
-                  <button onClick={() => setReloadKey((k) => k + 1)}>Actualizar</button>
-                </div>
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Usuario</th>
-                      <th>Estado</th>
-                      <th>Rol</th>
-                      <th>Mensajes</th>
-                      <th>Alta</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {users.map((u) => (
-                      <tr key={u._id}>
-                        <td>{u.username}</td>
-                        <td>
-                          <span className={`status${u.online ? ' online' : ''}`} />
-                          {u.online ? 'En línea' : 'Desconectado'}
-                        </td>
-                        <td>
-                          <span className={`role-tag ${u.role}`}>{u.role}</span>
-                        </td>
-                        <td>{u.messagesSent}</td>
-                        <td>{formatDate(u.createdAt)}</td>
-                        <td>
-                          {u._id !== user._id && (
-                            <button className="btn-small" onClick={() => handleToggleRole(u)}>
-                              {u.role === 'admin' ? 'Quitar admin' : 'Hacer admin'}
-                            </button>
-                          )}
-                        </td>
+            <div className="admin-panels">
+              <section className="panel" aria-labelledby="users-title">
+                <h2 id="users-title">Usuarios</h2>
+                <div className="table-wrapper">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Usuario</th>
+                        <th>Rol</th>
+                        <th className="numeric">Mensajes</th>
+                        <th>Alta</th>
+                        <th>
+                          <span className="sr-only">Acciones</span>
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {users.map((u) => (
+                        <tr key={u._id}>
+                          <td>
+                            <span className="user-cell">
+                              <Avatar name={u.username} size="sm" online={u.online} />
+                              {u.username}
+                              {u._id === user._id && <span className="muted">(tú)</span>}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`role-tag ${u.role}`}>{u.role === 'admin' ? 'Admin' : 'Miembro'}</span>
+                          </td>
+                          <td className="numeric">{u.messagesSent}</td>
+                          <td className="muted">{formatDate(u.createdAt)}</td>
+                          <td className="actions">
+                            {u._id !== user._id && (
+                              <button type="button" className="text-button" onClick={() => handleToggleRole(u)}>
+                                {u.role === 'admin' ? 'Quitar admin' : 'Hacer admin'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
 
-              <div className="admin-card">
-                <h2>Más activos</h2>
+              <section className="panel" aria-labelledby="top-title">
+                <h2 id="top-title">Quién más escribe</h2>
                 {stats.topSenders.length === 0 ? (
-                  <p className="users-empty">Aún no hay mensajes</p>
+                  <p className="muted">Todavía no hay mensajes. Rompe el hielo en #general.</p>
                 ) : (
                   <ol className="top-list">
-                    {stats.topSenders.map((s) => (
+                    {stats.topSenders.map((s, i) => (
                       <li key={s.userId}>
-                        <span>{s.username}</span>
-                        <strong>{s.count}</strong>
+                        <span className="top-rank">{i + 1}</span>
+                        <span className="top-name">{s.username}</span>
+                        <span className="top-count">{s.count}</span>
+                        {/* Barra proporcional al que más ha escrito */}
+                        <span className="top-bar" style={{ width: `${(s.count / maxSent) * 100}%` }} />
                       </li>
                     ))}
                   </ol>
                 )}
-              </div>
-            </section>
+              </section>
+            </div>
           </>
         )}
       </main>

@@ -1,5 +1,6 @@
 import { downloadUrl, fileUrl, isImage } from '../utils/files.js';
 import { formatFileSize } from '../utils/format.js';
+import { IconFile } from './icons.jsx';
 
 export default function MessageAttachment({ attachment, onImageLoad }) {
   if (isImage(attachment)) {
@@ -12,10 +13,12 @@ export default function MessageAttachment({ attachment, onImageLoad }) {
 
   return (
     <a href={downloadUrl(attachment)} className="attachment-file">
-      <span className="attachment-icon" aria-hidden="true">📄</span>
+      <span className="attachment-icon">
+        <IconFile size={22} />
+      </span>
       <span className="attachment-info">
         <span className="attachment-name">{attachment.name}</span>
-        <span className="attachment-size">{formatFileSize(attachment.size)}</span>
+        <span className="attachment-size">{formatFileSize(attachment.size)} · descargar</span>
       </span>
     </a>
   );

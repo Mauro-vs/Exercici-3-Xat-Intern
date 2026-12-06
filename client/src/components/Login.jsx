@@ -15,7 +15,8 @@ export default function Login() {
 
   return (
     <AuthForm
-      title="Iniciar sesión"
+      title="Hola de nuevo"
+      subtitle="Entra para seguir la conversación."
       submitLabel="Entrar"
       onSubmit={handleLogin}
       footer={

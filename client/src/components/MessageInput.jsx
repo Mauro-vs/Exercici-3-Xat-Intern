@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import EmojiButton from './EmojiButton.jsx';
 import AttachmentPreview from './AttachmentPreview.jsx';
+import { IconPaperclip, IconSend } from './icons.jsx';
 import { ACCEPTED_FILES, ALLOWED_MIME_TYPES, MAX_FILE_SIZE } from '../utils/files.js';
 
-export default function MessageInput({ onSend, disabled }) {
+export default function MessageInput({ onSend, disabled, placeholder }) {
   const [text, setText] = useState('');
   const [file, setFile] = useState(null);
   const [sending, setSending] = useState(false);
@@ -18,10 +19,10 @@ export default function MessageInput({ onSend, disabled }) {
   function selectFile(selected) {
     if (!selected) return;
     if (!ALLOWED_MIME_TYPES.includes(selected.type)) {
-      return setError('Tipo de archivo no permitido');
+      return setError('Ese tipo de archivo no está permitido. Prueba con una imagen, PDF, TXT, ZIP u Office.');
     }
     if (selected.size > MAX_FILE_SIZE) {
-      return setError('El archivo supera los 10 MB');
+      return setError('El archivo supera los 10 MB.');
     }
     setError('');
     setFile(selected);
@@ -78,11 +79,15 @@ export default function MessageInput({ onSend, disabled }) {
   const canSend = !disabled && !sending && (text.trim() || file);
 
   return (
-    <form className="message-input" onSubmit={handleSubmit}>
-      {error && <p className="form-error">{error}</p>}
+    <form className="composer" onSubmit={handleSubmit}>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
       {file && <AttachmentPreview file={file} onRemove={() => setFile(null)} />}
 
-      <div className="message-input-row">
+      <div className={`composer-box${disabled ? ' disabled' : ''}`}>
         <EmojiButton onSelect={insertEmoji} disabled={disabled} />
 
         <button
@@ -91,24 +96,26 @@ export default function MessageInput({ onSend, disabled }) {
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled}
           aria-label="Adjuntar archivo"
-          title="Adjuntar archivo (o pega una imagen con Ctrl+V)"
+          title="Adjuntar archivo (también puedes pegar una imagen con Ctrl+V)"
         >
-          📎
+          <IconPaperclip />
         </button>
         <input ref={fileInputRef} type="file" accept={ACCEPTED_FILES} onChange={handleFileChange} hidden />
 
         <input
           ref={inputRef}
+          className="composer-input"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onPaste={handlePaste}
-          placeholder={disabled ? 'Sin conexión…' : 'Escribe un mensaje'}
+          placeholder={disabled ? 'Reconectando…' : placeholder}
+          aria-label="Mensaje"
           disabled={disabled}
           maxLength={2000}
         />
 
-        <button type="submit" disabled={!canSend}>
-          {sending ? 'Enviando…' : 'Enviar'}
+        <button type="submit" className="send-button" disabled={!canSend} aria-label="Enviar">
+          <IconSend size={18} />
         </button>
       </div>
     </form>

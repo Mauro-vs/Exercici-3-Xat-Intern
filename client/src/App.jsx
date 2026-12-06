@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import { ProtectedRoute } from './routes/ProtectedRoute.jsx';
 import { PublicOnlyRoute } from './routes/PublicOnlyRoute.jsx';
 import { AdminRoute } from './routes/AdminRoute.jsx';
@@ -6,6 +6,7 @@ import Login from './components/Login.jsx';
 import Register from './components/Register.jsx';
 import Xat from './components/Xat.jsx';
 import AdminDashboard from './components/AdminDashboard.jsx';
+import NotFound from './components/NotFound.jsx';
 
 export default function App() {
   return (
@@ -22,7 +23,7 @@ export default function App() {
         </Route>
       </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

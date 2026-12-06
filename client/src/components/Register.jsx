@@ -13,7 +13,8 @@ export default function Register() {
 
   return (
     <AuthForm
-      title="Crear cuenta"
+      title="Crea tu cuenta"
+      subtitle="Solo necesitas un usuario y una contraseña."
       submitLabel="Registrarme"
       onSubmit={handleRegister}
       footer={

@@ -1,7 +1,17 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { IconSmiley } from './icons.jsx';
 
-// lazy: la librería solo se descarga la primera vez que se abre el selector
-const EmojiPicker = lazy(() => import('emoji-picker-react'));
+// lazy: la librería y los nombres de los emojis en castellano solo se descargan
+// la primera vez que se abre el selector
+const EmojiPicker = lazy(async () => {
+  const [{ default: Picker }, { default: emojisEs }] = await Promise.all([
+    import('emoji-picker-react'),
+    import('emoji-picker-react/data/emojis-es'),
+  ]);
+  return { default: (props) => <Picker emojiData={emojisEs} {...props} /> };
+});
+
+const LABELS = { searchPlaceholder: 'Buscar emoji', searchLabel: 'Buscar un emoji' };
 
 export default function EmojiButton({ onSelect, disabled }) {
   const [open, setOpen] = useState(false);
@@ -30,24 +40,25 @@ export default function EmojiButton({ onSelect, disabled }) {
     <div className="emoji-button" ref={containerRef}>
       <button
         type="button"
-        className="icon-button"
+        className={`icon-button${open ? ' pressed' : ''}`}
         onClick={() => setOpen((prev) => !prev)}
         disabled={disabled}
         aria-label="Emojis"
         aria-expanded={open}
       >
-        😊
+        <IconSmiley />
       </button>
 
       {open && (
         <div className="emoji-popover">
-          <Suspense fallback={<div className="emoji-loading">Cargando…</div>}>
+          <Suspense fallback={<div className="emoji-loading">Cargando emojis…</div>}>
             <EmojiPicker
               onEmojiClick={(emojiData) => onSelect(emojiData.emoji)}
-              width={320}
+              colorScheme="auto"
+              width={330}
               height={380}
               previewConfig={{ showPreview: false }}
-              searchPlaceholder="Buscar emoji"
+              labels={LABELS}
               lazyLoadEmojis
             />
           </Suspense>
