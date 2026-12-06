@@ -3,7 +3,18 @@ import { Message } from '../models/Message.js';
 
 const HISTORY_LIMIT = 200;
 
-// Historial entre yo y :userId, del más antiguo al más nuevo
+// Coge los últimos N mensajes del filtro, ordenados del más antiguo al más nuevo
+async function findLatest(filter) {
+  const messages = await Message.find(filter).sort({ createdAt: -1 }).limit(HISTORY_LIMIT);
+  return messages.reverse();
+}
+
+// GET /api/messages/general
+export async function getGeneralMessages(_req, res) {
+  res.json({ messages: await findLatest({ to: null }) });
+}
+
+// GET /api/messages/:userId → historial privado entre yo y :userId
 export async function getConversation(req, res) {
   const myId = req.user.id;
   const { userId } = req.params;
@@ -12,15 +23,12 @@ export async function getConversation(req, res) {
     return res.status(400).json({ message: 'Id de usuario no válido' });
   }
 
-  // Cogemos los últimos N (orden descendente) y luego les damos la vuelta
-  const messages = await Message.find({
+  const messages = await findLatest({
     $or: [
       { from: myId, to: userId },
       { from: userId, to: myId },
     ],
-  })
-    .sort({ createdAt: -1 })
-    .limit(HISTORY_LIMIT);
+  });
 
-  res.json({ messages: messages.reverse() });
+  res.json({ messages });
 }

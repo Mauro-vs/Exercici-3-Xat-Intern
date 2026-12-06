@@ -91,7 +91,7 @@ a { color: var(--primary); }
   background: var(--surface);
   border-right: 1px solid var(--border);
 }
-.chat-sidebar h2 { margin: 0; padding: 1rem 1.25rem 0.5rem; font-size: 0.8rem; text-transform: uppercase; color: var(--muted); }
+.chat-sidebar h2 { margin: 0; padding: 1rem 1.25rem 0.4rem; font-size: 0.8rem; text-transform: uppercase; color: var(--muted); }
 .users { list-style: none; margin: 0; padding: 0 0.5rem; }
 .user {
   width: 100%;
@@ -159,7 +159,7 @@ a { color: var(--primary); }
 
 .message-input { padding: 0.75rem 1.25rem; background: var(--surface); border-top: 1px solid var(--border); }
 .message-input .form-error { margin-bottom: 0.5rem; }
-.message-input-row { display: flex; gap: 0.5rem; }
+.message-input-row { display: flex; gap: 0.5rem; align-items: center; }
 
 .header-actions { display: flex; align-items: center; gap: 1rem; }
 
@@ -198,3 +198,66 @@ a { color: var(--primary); }
 
 .top-list { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .top-list li span { display: inline-block; min-width: 60%; }
+
+/* ---- General, emojis y adjuntos ---- */
+.channel-icon { width: 9px; margin-right: 0.5rem; color: var(--muted); font-weight: 700; text-align: center; }
+.chat-main-subtitle { margin-left: 0.75rem; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.message-author { display: block; margin-bottom: 0.15rem; font-size: 0.75rem; font-weight: 600; color: var(--primary); }
+
+.icon-button {
+  flex-shrink: 0;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  font-size: 1.15rem;
+  line-height: 1;
+  background: transparent;
+  color: var(--text);
+}
+.icon-button:hover:not(:disabled) { background: var(--bg); }
+
+.emoji-button { position: relative; }
+.emoji-popover { position: absolute; bottom: calc(100% + 0.5rem); left: 0; z-index: 10; }
+.emoji-loading {
+  width: 320px;
+  padding: 2rem;
+  text-align: center;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Adjuntos dentro de los mensajes */
+.attachment-image { display: block; margin-bottom: 0.25rem; }
+.attachment-image img { display: block; max-width: min(320px, 100%); max-height: 280px; border-radius: 8px; object-fit: cover; }
+.attachment-file {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.25rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.06);
+  color: inherit;
+  text-decoration: none;
+}
+.message.mine .attachment-file { background: rgba(255, 255, 255, 0.15); }
+.attachment-icon { font-size: 1.5rem; }
+.attachment-info { display: flex; flex-direction: column; min-width: 0; }
+.attachment-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.attachment-size { font-size: 0.75rem; opacity: 0.75; }
+
+/* Vista previa antes de enviar */
+.attachment-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 360px;
+  margin-bottom: 0.6rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.attachment-preview img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+.attachment-preview .attachment-info { flex: 1; }

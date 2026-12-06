@@ -1,3 +1,5 @@
+export const GENERAL_CHAT_ID = 'general';
+
 export const CHAT_ACTIONS = {
   USERS_LOADED: 'USERS_LOADED',
   ONLINE_UPDATED: 'ONLINE_UPDATED',
@@ -10,10 +12,17 @@ export const CHAT_ACTIONS = {
 export const initialChatState = {
   users: [], // [{ _id, username, role, unread }]
   onlineIds: [], // ids de usuarios conectados
-  activeUserId: null, // con quién estoy hablando
+  activeChatId: null, // 'general' o id del usuario con el que hablo
   messages: [], // conversación abierta
   loadingMessages: false,
+  generalUnread: 0, // no leídos del general (solo en memoria)
 };
+
+// ¿A qué chat pertenece un mensaje desde mi punto de vista?
+export function getChatId(message, myId) {
+  if (message.to === null) return GENERAL_CHAT_ID;
+  return message.from === myId ? message.to : message.from;
+}
 
 // Función pura: recibe el estado y una acción y devuelve el estado nuevo (sin mutar)
 export function chatReducer(state, action) {
@@ -24,44 +33,52 @@ export function chatReducer(state, action) {
     case CHAT_ACTIONS.ONLINE_UPDATED:
       return { ...state, onlineIds: action.ids };
 
-    case CHAT_ACTIONS.CHAT_OPENED:
+    case CHAT_ACTIONS.CHAT_OPENED: {
+      const isGeneral = action.chatId === GENERAL_CHAT_ID;
       return {
         ...state,
-        activeUserId: action.userId,
+        activeChatId: action.chatId,
         messages: [],
         loadingMessages: true,
-        // Al abrir el chat, sus no leídos pasan a 0
-        users: state.users.map((u) => (u._id === action.userId ? { ...u, unread: 0 } : u)),
+        // Al abrir un chat, sus no leídos pasan a 0
+        generalUnread: isGeneral ? 0 : state.generalUnread,
+        users: isGeneral
+          ? state.users
+          : state.users.map((u) => (u._id === action.chatId ? { ...u, unread: 0 } : u)),
       };
+    }
 
     case CHAT_ACTIONS.MESSAGES_LOADED:
       // Si mientras cargaba cambié de chat, esta respuesta ya no sirve
-      if (action.userId !== state.activeUserId) return state;
+      if (action.chatId !== state.activeChatId) return state;
       return { ...state, messages: action.messages, loadingMessages: false };
 
     case CHAT_ACTIONS.MESSAGE_RECEIVED: {
       const { message, myId } = action;
-      const otherId = message.from === myId ? message.to : message.from;
+      const chatId = getChatId(message, myId);
 
-      // Es de la conversación abierta → lo añado (evitando duplicados)
-      if (otherId === state.activeUserId) {
+      // Es del chat abierto → lo añado (evitando duplicados)
+      if (chatId === state.activeChatId) {
         if (state.messages.some((m) => m._id === message._id)) return state;
         return { ...state, messages: [...state.messages, message] };
       }
 
-      // Lo he enviado yo desde otra pestaña a otro chat → nada que hacer
+      // Lo he enviado yo (desde otra pestaña) → no cuenta como no leído
       if (message.from === myId) return state;
 
-      // Me lo envía alguien cuyo chat no tengo abierto → +1 no leído
+      if (chatId === GENERAL_CHAT_ID) {
+        return { ...state, generalUnread: state.generalUnread + 1 };
+      }
+
       return {
         ...state,
-        users: state.users.map((u) => (u._id === otherId ? { ...u, unread: u.unread + 1 } : u)),
+        users: state.users.map((u) => (u._id === chatId ? { ...u, unread: u.unread + 1 } : u)),
       };
     }
 
     case CHAT_ACTIONS.MESSAGES_SEEN:
       // "by" ha leído mis mensajes: si es el chat abierto, marco los míos como vistos
-      if (action.by !== state.activeUserId) return state;
+      if (action.by !== state.activeChatId) return state;
       return {
         ...state,
         messages: state.messages.map((m) => (m.to === action.by ? { ...m, seen: true } : m)),

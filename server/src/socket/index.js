@@ -1,7 +1,7 @@
 import { Server } from 'socket.io';
 import { verifyToken } from '../utils/jwt.js';
 import { addConnection, removeConnection, getOnlineIds } from './onlineUsers.js';
-import { registerChatHandlers } from './chat.handlers.js';
+import { registerChatHandlers, GENERAL_ROOM } from './chat.handlers.js';
 
 export function initSocket(httpServer) {
   const io = new Server(httpServer, {
@@ -23,6 +23,8 @@ export function initSocket(httpServer) {
 
     // Cada usuario tiene su propia sala con su id → chat privado = emitir a esa sala
     socket.join(userId);
+    // Y todos están en la sala del chat general
+    socket.join(GENERAL_ROOM);
 
     if (addConnection(userId)) io.emit('users:online', getOnlineIds());
 

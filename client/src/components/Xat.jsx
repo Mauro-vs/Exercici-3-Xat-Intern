@@ -1,10 +1,16 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../hooks/useAuth.js';
 import { useSocket } from '../hooks/useSocket.js';
 import { getUsers } from '../api/users.js';
-import { getConversation } from '../api/messages.js';
-import { chatReducer, initialChatState, CHAT_ACTIONS } from '../reducers/chatReducer.js';
+import { getConversation, getGeneralMessages } from '../api/messages.js';
+import { uploadFile } from '../api/uploads.js';
+import {
+  chatReducer,
+  initialChatState,
+  CHAT_ACTIONS,
+  GENERAL_CHAT_ID,
+} from '../reducers/chatReducer.js';
 import Users from './Users.jsx';
 import MessageList from './MessageList.jsx';
 import MessageInput from './MessageInput.jsx';
@@ -16,48 +22,64 @@ export default function Xat() {
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const [loadError, setLoadError] = useState('');
 
-  const { users, onlineIds, activeUserId, messages, loadingMessages } = state;
-  const activeUser = users.find((u) => u._id === activeUserId);
+  const { users, onlineIds, activeChatId, messages, loadingMessages, generalUnread } = state;
+  const isGeneral = activeChatId === GENERAL_CHAT_ID;
+  const activeUser = users.find((u) => u._id === activeChatId);
+
+  // id → nombre, para poner el autor de cada mensaje en el chat general
+  const namesById = useMemo(
+    () => new Map([...users.map((u) => [u._id, u.username]), [myId, user.username]]),
+    [users, myId, user.username]
+  );
+  const getAuthorName = (id) => namesById.get(id) ?? 'Usuario';
 
   // Los listeners del socket se registran una vez y "congelan" las variables de ese render.
-  // Con un ref siempre leen el chat abierto ACTUAL sin tener que volver a registrarse.
-  const activeUserIdRef = useRef(activeUserId);
+  // Con refs siempre leen el valor ACTUAL sin tener que volver a registrarse.
+  const activeChatIdRef = useRef(activeChatId);
+  const namesByIdRef = useRef(namesById);
   useEffect(() => {
-    activeUserIdRef.current = activeUserId;
-  }, [activeUserId]);
+    activeChatIdRef.current = activeChatId;
+    namesByIdRef.current = namesById;
+  }, [activeChatId, namesById]);
 
-  // 1. Cargar la lista de usuarios
+  const loadUsers = useCallback(
+    () =>
+      getUsers(token)
+        .then(({ users }) => dispatch({ type: CHAT_ACTIONS.USERS_LOADED, users }))
+        .catch((err) => setLoadError(err.message)),
+    [token]
+  );
+
+  // 1. Cargar la lista de usuarios y abrir el general por defecto
   useEffect(() => {
-    let cancelled = false;
-    getUsers(token)
-      .then(({ users }) => {
-        if (!cancelled) dispatch({ type: CHAT_ACTIONS.USERS_LOADED, users });
-      })
-      .catch((err) => {
-        if (!cancelled) setLoadError(err.message);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [token]);
+    loadUsers();
+    dispatch({ type: CHAT_ACTIONS.CHAT_OPENED, chatId: GENERAL_CHAT_ID });
+  }, [loadUsers]);
 
   // 2. Cargar el historial cuando cambia el chat abierto
   useEffect(() => {
-    if (!activeUserId) return;
+    if (!activeChatId) return;
     let cancelled = false;
-    getConversation(activeUserId, token)
+
+    const request =
+      activeChatId === GENERAL_CHAT_ID
+        ? getGeneralMessages(token)
+        : getConversation(activeChatId, token);
+
+    request
       .then(({ messages }) => {
         if (!cancelled) {
-          dispatch({ type: CHAT_ACTIONS.MESSAGES_LOADED, userId: activeUserId, messages });
+          dispatch({ type: CHAT_ACTIONS.MESSAGES_LOADED, chatId: activeChatId, messages });
         }
       })
       .catch((err) => {
         if (!cancelled) setLoadError(err.message);
       });
+
     return () => {
       cancelled = true;
     };
-  }, [activeUserId, token]);
+  }, [activeChatId, token]);
 
   // 3. Escuchar eventos en tiempo real
   useEffect(() => {
@@ -65,8 +87,12 @@ export default function Xat() {
 
     function handleNewMessage(message) {
       dispatch({ type: CHAT_ACTIONS.MESSAGE_RECEIVED, message, myId });
-      // Si me llega del chat que tengo abierto, lo estoy viendo → visto
-      if (message.from === activeUserIdRef.current) {
+
+      // Mensaje de alguien que no conocemos (se registró después) → recargamos la lista
+      if (!namesByIdRef.current.has(message.from)) loadUsers();
+
+      // Privado del chat que tengo abierto → lo estoy viendo → visto
+      if (message.to !== null && message.from === activeChatIdRef.current) {
         socket.emit('messages:seen', { from: message.from });
       }
     }
@@ -85,19 +111,22 @@ export default function Xat() {
       socket.off('messages:seen', handleSeen);
       socket.off('users:online', handleOnline);
     };
-  }, [socket, myId]);
+  }, [socket, myId, loadUsers]);
 
-  function handleSelectUser(userId) {
-    if (userId === activeUserId) return;
-    dispatch({ type: CHAT_ACTIONS.CHAT_OPENED, userId });
-    socket?.emit('messages:seen', { from: userId });
+  function handleSelectChat(chatId) {
+    if (chatId === activeChatId) return;
+    dispatch({ type: CHAT_ACTIONS.CHAT_OPENED, chatId });
+    if (chatId !== GENERAL_CHAT_ID) socket?.emit('messages:seen', { from: chatId });
   }
 
-  async function handleSend(text) {
+  async function handleSend(text, file) {
+    // 1º el archivo por HTTP (fetch), 2º el mensaje por socket con los datos del archivo
+    const attachment = file ? (await uploadFile(file, token)).attachment : null;
+
     try {
       const res = await socket
         .timeout(5000)
-        .emitWithAck('message:send', { to: activeUserId, text });
+        .emitWithAck('message:send', { to: activeChatId, text, attachment });
       if (!res.ok) throw new Error(res.error);
     } catch (err) {
       // Si es el timeout de Socket.io, damos un mensaje entendible
@@ -122,28 +151,43 @@ export default function Xat() {
 
       <div className="chat-body">
         <aside className="chat-sidebar">
-          <h2>Usuarios</h2>
           <Users
             users={users}
             onlineIds={onlineIds}
-            activeUserId={activeUserId}
-            onSelect={handleSelectUser}
+            activeChatId={activeChatId}
+            generalUnread={generalUnread}
+            onSelect={handleSelectChat}
           />
         </aside>
 
         <main className="chat-main">
-          {activeUser ? (
+          {isGeneral || activeUser ? (
             <>
               <div className="chat-main-header">
-                <span className={`status${onlineIds.includes(activeUserId) ? ' online' : ''}`} />
-                {activeUser.username}
+                {isGeneral ? (
+                  <>
+                    <span className="channel-icon">#</span>
+                    General
+                    <span className="chat-main-subtitle">{onlineIds.length} conectados</span>
+                  </>
+                ) : (
+                  <>
+                    <span className={`status${onlineIds.includes(activeChatId) ? ' online' : ''}`} />
+                    {activeUser.username}
+                  </>
+                )}
               </div>
-              <MessageList messages={messages} myId={myId} loading={loadingMessages} />
+              <MessageList
+                messages={messages}
+                myId={myId}
+                loading={loadingMessages}
+                getAuthorName={getAuthorName}
+              />
               {/* key: al cambiar de chat el input se monta de nuevo y se vacía */}
-              <MessageInput key={activeUserId} onSend={handleSend} disabled={!connected} />
+              <MessageInput key={activeChatId} onSend={handleSend} disabled={!connected} />
             </>
           ) : (
-            <div className="chat-placeholder">Elige un usuario para empezar a chatear</div>
+            <div className="chat-placeholder">Elige un chat para empezar</div>
           )}
         </main>
       </div>
