@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../hooks/useAuth.js';
 import { useSocket } from '../hooks/useSocket.js';
 import { getUsers } from '../api/users.js';
@@ -111,7 +112,10 @@ export default function Xat() {
           <span className={`status${connected ? ' online' : ''}`} />
           Hola, <strong>{user.username}</strong>
         </span>
-        <button onClick={logout}>Salir</button>
+        <nav className="header-actions">
+          {user.role === 'admin' && <Link to="/admin">Panel admin</Link>}
+          <button onClick={logout}>Salir</button>
+        </nav>
       </header>
 
       {loadError && <p className="form-error chat-error">{loadError}</p>}

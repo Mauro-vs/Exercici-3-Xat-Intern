@@ -1,4 +1,5 @@
 import { verifyToken } from '../utils/jwt.js';
+import { User } from '../models/User.js';
 
 // Protege rutas: exige "Authorization: Bearer <token>"
 export function requireAuth(req, res, next) {
@@ -17,8 +18,11 @@ export function requireAuth(req, res, next) {
   }
 }
 
-export function requireAdmin(req, res, next) {
-  if (req.user?.role !== 'admin') {
+// Comprobamos el rol en la BD y no en el token: si a alguien le quitan el admin,
+// pierde el acceso al momento aunque su token diga lo contrario
+export async function requireAdmin(req, res, next) {
+  const user = await User.findById(req.user.id);
+  if (user?.role !== 'admin') {
     return res.status(403).json({ message: 'Solo administradores' });
   }
   next();
