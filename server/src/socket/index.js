@@ -1,11 +1,12 @@
 import { Server } from 'socket.io';
 import { verifyToken } from '../utils/jwt.js';
+import { allowedOrigins } from '../config/cors.js';
 import { addConnection, removeConnection, getOnlineIds } from './onlineUsers.js';
 import { registerChatHandlers, GENERAL_ROOM } from './chat.handlers.js';
 
 export function initSocket(httpServer) {
   const io = new Server(httpServer, {
-    cors: { origin: process.env.CLIENT_URL },
+    cors: { origin: allowedOrigins },
   });
 
   // Middleware: se ejecuta antes de aceptar la conexión. Sin token válido no entras.

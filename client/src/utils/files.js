@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL;
+import { API_URL } from '../api/client.js';
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB, igual que en el backend
 

@@ -43,8 +43,8 @@ Son dos proyectos que viven juntos:
 
 | Carpeta   | Qué es                                                         | Puerto |
 | --------- | -------------------------------------------------------------- | ------ |
-| `client/` | La app React: lo que ve el usuario                              | `5173` |
-| `server/` | La API REST + el servidor de tiempo real + la conexión a Mongo | `3000` |
+| `client/` | La app React: lo que ve el usuario                              | `5173` en desarrollo |
+| `server/` | La API REST + el servidor de tiempo real + la conexión a Mongo. En producción también sirve la web | `3000` |
 
 ---
 
@@ -172,37 +172,59 @@ Cada hook está donde tiene sentido, no puesto por cumplir:
 **Necesitas:** Node 22 o superior y MongoDB en local (o una URI de Atlas).
 
 ```bash
-# 1 · Backend
-cd server
-cp .env.example .env        # en Windows: copy .env.example .env
-npm install
-npm run dev                 # → http://localhost:3000
-
-# 2 · Frontend (en otra terminal)
-cd client
-cp .env.example .env
-npm install
-npm run dev                 # → http://localhost:5173
+# Una sola vez: dependencias y configuración
+npm run install:all
+cp server/.env.example server/.env      # en Windows: copy server\.env.example server\.env
 ```
+
+### Modo desarrollo (para programar)
+
+```bash
+npm run dev:server        # API + Socket.io en :3000
+npm run dev:client        # React en :5173, con recarga al guardar
+```
+
+Vite hace de **proxy**: lo que va a `/api` y `/socket.io` lo reenvía al backend. El cliente siempre usa rutas relativas, así que no hace falta configurar ninguna URL.
+
+### Modo "que entre todo el mundo" (un solo puerto)
+
+```bash
+npm run build             # compila React en client/dist
+npm start                 # Express sirve la web, la API y el tiempo real en :3000
+```
+
+Al arrancar, el servidor te dice en qué direcciones está:
+
+```text
+Servidor en http://localhost:3000
+En la red:   http://192.168.1.50:3000   ← esta es la que pasas a los demás
+```
+
+Cualquiera conectado a **tu misma red** (la WiFi de casa o la de clase) entra en esa dirección y se registra. Si los demás no pueden conectar, abre el puerto en el firewall de Windows (PowerShell como administrador):
+
+```powershell
+New-NetFirewallRule -DisplayName "xarra" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+```
+
+> 🌍 **¿Desde fuera de tu red?** Como todo va por un solo puerto, basta con un túnel apuntando a él, por ejemplo `cloudflared tunnel --url http://localhost:3000` o `ngrok http 3000`. Te da una URL pública mientras tu PC esté encendido.
 
 **Variables del servidor** (`server/.env`):
 
-| Variable         | Ejemplo                                  | Para qué                        |
-| ---------------- | ---------------------------------------- | ------------------------------- |
-| `PORT`           | `3000`                                   | Puerto de la API                |
-| `MONGO_URI`      | `mongodb://127.0.0.1:27017/xat_intern`   | Base de datos                   |
-| `JWT_SECRET`     | *una cadena larga y aleatoria*           | Firmar los tokens               |
-| `JWT_EXPIRES_IN` | `7d`                                     | Caducidad de la sesión          |
-| `CLIENT_URL`     | `http://localhost:5173`                  | Origen permitido (CORS)         |
+| Variable         | Ejemplo                                  | Para qué                                                    |
+| ---------------- | ---------------------------------------- | ----------------------------------------------------------- |
+| `PORT`           | `3000`                                   | Puerto de la web y la API                                   |
+| `MONGO_URI`      | `mongodb://127.0.0.1:27017/xat_intern`   | Base de datos                                               |
+| `JWT_SECRET`     | *una cadena larga y aleatoria*           | Firmar los tokens                                           |
+| `JWT_EXPIRES_IN` | `7d`                                     | Caducidad de la sesión                                      |
+| `CLIENT_URL`     | *(vacío)*                                | Solo si alojas el cliente en **otro** dominio (separados por comas) |
 
 **Crear el primer administrador** (regístrate primero desde la web):
 
 ```bash
-cd server
 npm run make-admin -- tu_usuario
 ```
 
-> 🧪 **Para probar el tiempo real:** abre una ventana normal y otra de incógnito con usuarios distintos. Dos pestañas normales comparten `localStorage` y serían el mismo usuario.
+> 🧪 **Para probar el tiempo real en un solo PC:** abre una ventana normal y otra de incógnito con usuarios distintos. Dos pestañas normales comparten `localStorage` y serían el mismo usuario.
 
 ---
 
@@ -257,7 +279,7 @@ Exercici-3/
 │       └── utils/        → storage (localStorage), format (fechas), files
 └── server/
     └── src/
-        ├── config/       → conexión a MongoDB
+        ├── config/       → conexión a MongoDB y orígenes permitidos (CORS)
         ├── models/       → User, Message
         ├── controllers/  → la lógica de cada ruta
         ├── routes/       → URL → controlador

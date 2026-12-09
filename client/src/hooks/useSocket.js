@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.VITE_API_URL;
-
 // Abre una conexión autenticada mientras haya token y la cierra al salir
 export function useSocket(token) {
   const [socket, setSocket] = useState(null);
@@ -11,7 +9,8 @@ export function useSocket(token) {
   useEffect(() => {
     if (!token) return;
 
-    const newSocket = io(SOCKET_URL, { auth: { token } });
+    // Sin URL → se conecta al mismo sitio desde el que se ha cargado la web
+    const newSocket = io({ auth: { token } });
 
     const onConnect = () => setConnected(true);
     const onDisconnect = () => setConnected(false);

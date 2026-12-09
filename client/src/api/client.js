@@ -1,4 +1,6 @@
-const API_URL = import.meta.env.VITE_API_URL;
+// Rutas relativas (/api/...): la web y la API están en el mismo sitio.
+// En desarrollo lo consigue el proxy de Vite; en producción, Express sirve las dos cosas.
+export const API_URL = '';
 
 // Envoltorio de fetch: añade JSON, el token y convierte los errores HTTP en excepciones
 export async function apiFetch(path, { method = 'GET', body, token } = {}) {
